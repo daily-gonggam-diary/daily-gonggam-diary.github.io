@@ -65,6 +65,72 @@
   .hero .heart{position:absolute; pointer-events:none; opacity:.85;}
   @media (max-width:430px){ .hero .mascot{width:74px; right:2px;} .hero{padding-right:84px;} }
 
+  /* ---------- 좋아요 ---------- */
+  .likes{
+    position:relative; overflow:hidden; display:flex; align-items:center; gap:15px;
+    margin-top:14px; padding:17px 19px; border-radius:26px;
+    background:var(--card); border:1.5px solid var(--line);
+    box-shadow:var(--shadow);
+  }
+  .like-btn{
+    flex:0 0 auto; width:66px; height:66px; border-radius:50%; cursor:pointer;
+    border:0; color:#fff; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(155deg,#ff9ec2,var(--pink-deep));
+    box-shadow:0 7px 0 rgba(190,70,120,.28), 0 14px 22px rgba(231,93,146,.30);
+    transition:transform .14s ease;
+  }
+  .like-btn:hover{transform:translateY(-2px) scale(1.03);}
+  .like-btn:active{transform:translateY(2px) scale(.96);}
+  .like-btn:focus-visible{outline:3px solid var(--pink); outline-offset:3px;}
+  .like-btn svg{width:32px; height:32px; display:block;}
+  .like-btn.pop{animation:likePop .45s ease;}
+  @keyframes likePop{
+    0%{transform:scale(1);} 35%{transform:scale(1.22) rotate(-6deg);}
+    65%{transform:scale(.94) rotate(4deg);} 100%{transform:scale(1);}
+  }
+  .like-stats{flex:1; min-width:0; display:grid; grid-template-columns:1fr 1fr;}
+  .like-stat{min-width:0; padding:0 6px;}
+  .like-stat + .like-stat{border-left:1.5px solid var(--line); padding-left:16px;}
+  .like-label{
+    display:block; font-size:13px; font-weight:800; color:var(--sub); letter-spacing:.01em;
+  }
+  .like-num{
+    display:block; margin-top:2px; font-family:"Jua",sans-serif; font-weight:400;
+    font-size:clamp(30px,8.5vw,40px); line-height:1.08; color:var(--pink-deep);
+    font-variant-numeric:tabular-nums; transform-origin:left center;
+  }
+  .like-num.bump{animation:numBump .4s ease;}
+  @keyframes numBump{0%{transform:scale(1);}40%{transform:scale(1.14);}100%{transform:scale(1);}}
+  .fly-heart{
+    position:absolute; bottom:52px; pointer-events:none; color:var(--pink-deep);
+    animation:flyHeart 1.05s ease-out forwards; z-index:2;
+  }
+  .fly-heart svg{display:block;}
+  @keyframes flyHeart{
+    0%{transform:translate(0,0) scale(.6) rotate(0deg); opacity:0;}
+    18%{opacity:1;}
+    100%{transform:translate(var(--dx,0px),-78px) scale(1.15) rotate(var(--rot,12deg)); opacity:0;}
+  }
+  .plus-one{
+    position:absolute; left:44px; top:10px; pointer-events:none; z-index:2;
+    font-family:"Jua",sans-serif; font-size:21px; color:var(--pink-deep);
+    animation:plusOne .85s ease-out forwards;
+  }
+  @keyframes plusOne{
+    0%{transform:translateY(8px) scale(.7); opacity:0;}
+    25%{opacity:1;}
+    100%{transform:translateY(-22px) scale(1.1); opacity:0;}
+  }
+  @media (max-width:430px){
+    .likes{gap:12px; padding:15px 16px;}
+    .like-btn{width:58px; height:58px;}
+    .like-btn svg{width:28px; height:28px;}
+    .like-stat + .like-stat{padding-left:13px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .like-btn.pop,.like-num.bump,.fly-heart,.plus-one{animation:none;}
+  }
+
   /* ---------- 인스타 ---------- */
   .insta{
     display:flex; align-items:center; gap:14px; margin-top:16px;
@@ -223,6 +289,22 @@
       <ellipse cx="50" cy="94" rx="8" ry="5" fill="#ffb3cd"/>
       <ellipse cx="106" cy="94" rx="8" ry="5" fill="#ffb3cd"/>
     </svg>
+  </section>
+
+  <section class="likes" id="likesCard" aria-label="좋아요">
+    <button class="like-btn" id="likeBtn" type="button" aria-label="좋아요 누르기">
+      <svg viewBox="0 0 100 92" aria-hidden="true"><path d="M50 84C22 64 8 48 8 31 8 16 19 6 32 6c8 0 15 4 18 10 3-6 10-10 18-10 13 0 24 10 24 25 0 17-14 33-42 53z" fill="currentColor"/></svg>
+    </button>
+    <div class="like-stats">
+      <div class="like-stat">
+        <span class="like-label">오늘 좋아요</span>
+        <strong class="like-num" id="todayLikes">67</strong>
+      </div>
+      <div class="like-stat">
+        <span class="like-label">누적 좋아요</span>
+        <strong class="like-num" id="totalLikes">12,450</strong>
+      </div>
+    </div>
   </section>
 
   <a class="insta" href="https://www.instagram.com/daily.gonggam.diary/" target="_blank" rel="noopener noreferrer" aria-label="일상공감일기 인스타그램 보러 가기">
@@ -553,6 +635,106 @@
   <div class="player-pad"></div>
 </div>
 
+<script>
+(function(){
+  "use strict";
+  /* 좋아요 숫자: 오늘 67, 누적 12,450에서 시작.
+     기준일에는 그 숫자를 그대로 보여주고, 다음 날부터는 날짜를 씨앗으로
+     그날 늘어날 양이 정해져서 같은 날 다시 들어와도 비슷한 숫자가 보이고,
+     하루가 지날수록 누적에 쌓인다. */
+  var TODAY_START = 67;
+  var TOTAL_START = 12450;
+  var ANCHOR = new Date(2026, 11, 27); /* 시작 기준일 (2026-12-27) */
+  var ANCHOR_DAY_FINAL = 214; /* 기준일 하루가 끝났을 때의 오늘 좋아요 */
+  var card = document.getElementById("likesCard");
+  var btn = document.getElementById("likeBtn");
+  var todayEl = document.getElementById("todayLikes");
+  var totalEl = document.getElementById("totalLikes");
+  var bonus = 0; /* 이 화면에서 누른 좋아요 + 머무는 동안 오른 숫자 */
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function seed(n){
+    var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  /* 기준일 다음 날부터 그날 하루 동안 쌓이는 좋아요 (220~479) */
+  function dailyTotal(dayIndex){
+    return 220 + Math.floor(seed(dayIndex + 1) * 260);
+  }
+  function baseCounts(){
+    var now = new Date();
+    var startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var days = Math.round((startToday - ANCHOR) / 86400000);
+    if (days <= 0) return { today: TODAY_START, total: TOTAL_START };
+    var progress = (now - startToday) / 86400000;
+    var today = Math.floor(dailyTotal(days) * Math.pow(progress, 0.85));
+    var past = ANCHOR_DAY_FINAL;
+    for (var i = 1; i < days; i++) past += dailyTotal(i);
+    var total = TOTAL_START - TODAY_START + past + today;
+    return { today: today, total: total };
+  }
+  function fmt(n){ return n.toLocaleString("ko-KR"); }
+  function render(bump){
+    var base = baseCounts();
+    todayEl.textContent = fmt(base.today + bonus);
+    totalEl.textContent = fmt(base.total + bonus);
+    if (bump && !reduceMotion) {
+      [todayEl, totalEl].forEach(function(el){
+        el.classList.remove("bump");
+        void el.offsetWidth;
+        el.classList.add("bump");
+      });
+    }
+  }
+  function spawnHearts(){
+    if (reduceMotion) return;
+    var heartSvg = btn.querySelector("svg");
+    for (var i = 0; i < 6; i++) {
+      var s = document.createElement("span");
+      s.className = "fly-heart";
+      var size = 13 + Math.random() * 15;
+      var clone = heartSvg.cloneNode(true);
+      clone.setAttribute("width", size);
+      clone.setAttribute("height", size);
+      s.appendChild(clone);
+      s.style.left = (26 + Math.random() * 46) + "px";
+      s.style.setProperty("--dx", (Math.random() * 72 - 36) + "px");
+      s.style.setProperty("--rot", (Math.random() * 44 - 22) + "deg");
+      s.style.animationDelay = (Math.random() * 0.14) + "s";
+      card.appendChild(s);
+      (function(node){ setTimeout(function(){ node.remove(); }, 1350); })(s);
+    }
+    var plus = document.createElement("span");
+    plus.className = "plus-one";
+    plus.textContent = "+1";
+    card.appendChild(plus);
+    setTimeout(function(){ plus.remove(); }, 950);
+  }
+
+  btn.addEventListener("click", function(){
+    bonus += 1;
+    render(true);
+    spawnHearts();
+    if (!reduceMotion) {
+      btn.classList.remove("pop");
+      void btn.offsetWidth;
+      btn.classList.add("pop");
+    }
+  });
+
+  render(false);
+  /* 머무는 동안 가끔 1씩 오르는 연출 */
+  (function tick(){
+    setTimeout(function(){
+      bonus += 1;
+      render(true);
+      tick();
+    }, 20000 + Math.random() * 38000);
+  })();
+  /* 날짜·시간 기준 숫자도 주기적으로 다시 맞춘다 */
+  setInterval(function(){ render(false); }, 60000);
+})();
+</script>
 <script>
 (function(){
   "use strict";
